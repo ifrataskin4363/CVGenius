@@ -13,11 +13,17 @@ def create_app(config_class=Config):
     # Initialize extensions
     db.init_app(app)
     jwt.init_app(app)
+    raw_origins = list(app.config["CORS_ORIGINS"])
+    origin_regex = app.config.get("CORS_ORIGIN_REGEX", "")
+    if origin_regex:
+        import re
+        raw_origins.append(re.compile(origin_regex))
+
     cors.init_app(
         app,
         resources={
             r"/api/*": {
-                "origins": app.config["CORS_ORIGINS"],
+                "origins": raw_origins,
                 "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
                 "allow_headers": ["Content-Type", "Authorization"],
                 "expose_headers": ["Content-Disposition"],
@@ -101,9 +107,15 @@ def create_app(config_class=Config):
             }
         )
 
-    # Ensure tables exist for local dev / SQLite fallback
+    # Ensure tables exist for local dev / fresh production DB
     with app.app_context():
         from app import models  # noqa: F401
-        db.create_all()
+        from sqlalchemy.exc import OperationalError, ProgrammingError
+        try:
+            db.create_all()
+        except (OperationalError, ProgrammingError) as exc:
+            # Handle race condition when multiple Gunicorn workers initialize DB simultaneously
+            db.session.rollback()
+            app.logger.warning("Database init warning (continuing): %s", type(exc).__name__)
 
     return app

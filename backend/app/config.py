@@ -30,12 +30,14 @@ class Config:
     ALLOWED_EXTENSIONS = {"pdf", "docx"}
 
     CORS_ORIGINS = [
-        origin.strip()
+        origin.strip().rstrip("/")
         for origin in os.getenv(
             "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
         ).split(",")
         if origin.strip()
     ]
+    # Optional regex for Vercel preview URLs (e.g., ^https://cvgenius-.*\.vercel\.app$)
+    CORS_ORIGIN_REGEX = os.getenv("CORS_ORIGIN_REGEX", "").strip()
 
     # AI Provider settings (backend only — never exposed to frontend)
     AI_PROVIDER = os.getenv("AI_PROVIDER", "openai").strip().lower()

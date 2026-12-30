@@ -2,10 +2,14 @@ services:
   - type: web
     name: cvgenius-backend
     runtime: python
+    plan: free
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn "app:create_app()" --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    healthCheckPath: /api/health
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
       - key: FLASK_ENV
         value: production
       - key: SECRET_KEY
@@ -24,8 +28,11 @@ services:
         sync: false
       - key: AI_MODEL
         value: gpt-4o-mini
+      - key: RATELIMIT_STORAGE_URI
+        value: memory://
 
 databases:
   - name: cvgenius-db
+    plan: free
     databaseName: cvgenius
     user: cvgenius

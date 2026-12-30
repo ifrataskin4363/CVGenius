@@ -12,6 +12,7 @@ Seeded figures (v2):
 
 import secrets
 from datetime import datetime, timedelta, timezone
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 from app.extensions import db
 from app.models import (
@@ -46,18 +47,24 @@ def get_or_create_demo_user() -> User:
             headline=DEMO_HEADLINE,
         )
         db.session.add(user)
-        db.session.flush()
-        db.session.add(
-            UserSettings(
-                user_id=user.id,
-                email_notifications=False,
-                analysis_alerts=True,
-                career_tips=True,
-                allow_ai_context=True,
-                default_template="modern",
+        try:
+            db.session.flush()
+            db.session.add(
+                UserSettings(
+                    user_id=user.id,
+                    email_notifications=False,
+                    analysis_alerts=True,
+                    career_tips=True,
+                    allow_ai_context=True,
+                    default_template="modern",
+                )
             )
-        )
-        db.session.commit()
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            user = User.query.filter_by(email=DEMO_EMAIL).first()
+            if not user:
+                raise
 
     if user.role != "demo":
         user.role = "demo"
