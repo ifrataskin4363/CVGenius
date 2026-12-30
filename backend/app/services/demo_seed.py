@@ -2,6 +2,12 @@
 All sample records belong strictly to demo@cvgenius.com (role='demo')
 and are clearly labelled as sample/demonstration data.
 Never reads, exposes, or modifies any real user's data.
+
+Seeded figures (v2):
+- Total Resumes: 5
+- Total Analyses: 8 (score progression: 58 -> 62 -> 66 -> 70 -> 73 -> 76 -> 79 -> 84)
+- Latest Resume Score: 84/100 (Previous: 79/100, +5 pts)
+- Average Job Match: 78% (3 matches: 74%, 78%, 82%)
 """
 
 import secrets
@@ -24,13 +30,14 @@ from app.models import (
 DEMO_EMAIL = "demo@cvgenius.com"
 DEMO_NAME = "Alex Johnson"
 DEMO_HEADLINE = "Computer Science Graduate • Demo Sample Profile"
+EXPECTED_RESUME_COUNT = 5
+EXPECTED_ANALYSIS_COUNT = 8
 
 
 def get_or_create_demo_user() -> User:
-    """Return the dedicated demo user, seeding realistic sample data once."""
+    """Return the dedicated demo user, seeding/upgrading ONLY demo sample data."""
     user = User.query.filter_by(email=DEMO_EMAIL).first()
     if not user:
-        # Random unguessable password hash — demo login only works via POST /api/auth/demo
         user = User(
             full_name=DEMO_NAME,
             email=DEMO_EMAIL,
@@ -52,15 +59,30 @@ def get_or_create_demo_user() -> User:
         )
         db.session.commit()
 
-    # Ensure role stays restricted to 'demo' and sample data exists
     if user.role != "demo":
         user.role = "demo"
         db.session.commit()
 
-    if Resume.query.filter_by(user_id=user.id).count() == 0:
+    r_count = Resume.query.filter_by(user_id=user.id).count()
+    a_count = ResumeAnalysis.query.filter_by(user_id=user.id).count()
+    if r_count != EXPECTED_RESUME_COUNT or a_count != EXPECTED_ANALYSIS_COUNT:
+        _reset_demo_records_only(user.id)
         _seed_demo_workspace(user)
 
     return user
+
+
+def _reset_demo_records_only(demo_user_id: int) -> None:
+    """Clear only the demo user's own sample rows before reseeding v2."""
+    CareerChatMessage.query.filter_by(user_id=demo_user_id).delete()
+    CareerRecommendation.query.filter_by(user_id=demo_user_id).delete()
+    JobMatchResult.query.filter_by(user_id=demo_user_id).delete()
+    JobDescription.query.filter_by(user_id=demo_user_id).delete()
+    ResumeAnalysis.query.filter_by(user_id=demo_user_id).delete()
+    SavedResume.query.filter_by(user_id=demo_user_id).delete()
+    ActivityLog.query.filter_by(user_id=demo_user_id).delete()
+    Resume.query.filter_by(user_id=demo_user_id).delete()
+    db.session.commit()
 
 
 def _seed_demo_workspace(user: User) -> None:
@@ -88,257 +110,170 @@ def _seed_demo_workspace(user: User) -> None:
         "detected_sections": ["summary", "education", "skills", "projects", "experience", "internships", "certifications", "achievements"],
     }
 
-    resume_1 = Resume(
-        user_id=user.id,
-        title="[Sample] Alex Johnson — Full-Stack Resume",
-        original_filename="alex_johnson_fullstack_sample.pdf",
-        stored_filename=f"demo_sample_{user.id}_1.pdf",
-        file_type="pdf",
-        file_size=148200,
-        extracted_text=(
-            "Alex Johnson\ndemo@cvgenius.com | +1 555-0148 | github.com/alex-demo\n\n"
-            "Professional Summary\n"
-            "Computer Science graduate focused on full-stack web development using Python, Flask, React, and PostgreSQL.\n\n"
-            "Technical Skills\nPython, JavaScript, React, Flask, SQL, PostgreSQL, HTML, CSS, Tailwind CSS, Git, REST API\n\n"
-            "Projects\n"
-            "TaskFlow SaaS Tracker — Built a responsive task manager with React, Flask, JWT auth, and PostgreSQL.\n"
-            "BudgetLens Analytics — Created a personal expense dashboard with interactive charts and CSV imports.\n\n"
-            "Experience\n"
-            "Software Engineering Intern — Northstar Labs (Summer 2025): Developed 8 REST API endpoints and improved query speed by 25%.\n\n"
-            "Education\nB.S. in Computer Science — Demo State University (2022–2026), GPA 3.7/4.0\n"
-            "(Sample demonstration resume data)"
-        ),
-        parsed_data=parsed_fullstack,
-        extraction_status="completed",
-        latest_score=84,
-        created_at=now - timedelta(days=9),
-        updated_at=now - timedelta(days=2),
-    )
+    resume_specs = [
+        ("[Sample] Initial Student Draft", "alex_initial_draft_sample.docx", "docx", 54200, 58, 35, {"name": "Alex Johnson", "email": "demo@cvgenius.com", "technical_skills": ["Python", "HTML"], "soft_skills": [], "detected_sections": ["education", "skills"]}),
+        ("[Sample] Internship Resume v1", "alex_internship_v1_sample.pdf", "pdf", 98400, 66, 26, {"name": "Alex Johnson", "email": "demo@cvgenius.com", "technical_skills": ["Python", "HTML", "CSS", "SQL", "Git"], "soft_skills": ["Teamwork"], "detected_sections": ["education", "skills", "projects"]}),
+        ("[Sample] Backend Developer Focus", "alex_backend_focus_sample.pdf", "pdf", 118500, 73, 18, {"name": "Alex Johnson", "email": "demo@cvgenius.com", "technical_skills": ["Python", "Flask", "SQL", "PostgreSQL", "REST API", "Git"], "soft_skills": ["Problem Solving"], "detected_sections": ["summary", "education", "skills", "projects", "experience"]}),
+        ("[Sample] Frontend Intern Tailored", "alex_frontend_tailored_sample.docx", "docx", 129600, 79, 9, {"name": "Alex Johnson", "email": "demo@cvgenius.com", "technical_skills": ["JavaScript", "React", "HTML", "CSS", "Tailwind CSS", "Git"], "soft_skills": ["Communication", "Teamwork"], "detected_sections": ["summary", "education", "skills", "projects", "internships"]}),
+        ("[Sample] Full-Stack Master Resume", "alex_fullstack_master_sample.pdf", "pdf", 148200, 84, 2, parsed_fullstack),
+    ]
 
-    resume_2 = Resume(
-        user_id=user.id,
-        title="[Sample] Alex Johnson — First Draft",
-        original_filename="alex_johnson_draft_sample.docx",
-        stored_filename=f"demo_sample_{user.id}_2.docx",
-        file_type="docx",
-        file_size=64800,
-        extracted_text=(
-            "Alex Johnson\ndemo@cvgenius.com\n"
-            "Education\nB.S. Computer Science (2022–2026)\n"
-            "Skills\nPython, HTML, CSS, SQL\n"
-            "Projects\nStudent Notes App built with Python and SQLite.\n"
-            "(Sample demonstration draft)"
-        ),
-        parsed_data={
-            "name": "Alex Johnson",
-            "email": "demo@cvgenius.com",
-            "phone": "",
-            "links": [],
-            "technical_skills": ["Python", "HTML", "CSS", "SQL"],
-            "soft_skills": [],
-            "detected_sections": ["education", "skills", "projects"],
-        },
-        extraction_status="completed",
-        latest_score=71,
-        created_at=now - timedelta(days=14),
-        updated_at=now - timedelta(days=10),
-    )
-    db.session.add_all([resume_1, resume_2])
+    resumes = []
+    for idx, (title, fname, ftype, fsize, score, days_ago, pdata) in enumerate(resume_specs, start=1):
+        r = Resume(
+            user_id=user.id,
+            title=title,
+            original_filename=fname,
+            stored_filename=f"demo_v2_{user.id}_{idx}.{ftype}",
+            file_type=ftype,
+            file_size=fsize,
+            extracted_text=(
+                f"Alex Johnson — {title}\n"
+                f"demo@cvgenius.com | +1 555-0148 | github.com/alex-demo\n"
+                f"Technical Skills: {', '.join(pdata.get('technical_skills', []))}\n"
+                "(Sample demonstration resume data for CVGenius Demo Account)"
+            ),
+            parsed_data=pdata,
+            extraction_status="completed",
+            latest_score=score,
+            created_at=now - timedelta(days=days_ago + 1),
+            updated_at=now - timedelta(days=days_ago),
+        )
+        resumes.append(r)
+    db.session.add_all(resumes)
     db.session.flush()
 
-    prev_analysis = ResumeAnalysis(
-        user_id=user.id,
-        resume_id=resume_2.id,
-        overall_score=71,
-        section_scores={
-            "contact_and_structure": 64,
-            "professional_summary": 45,
-            "technical_skills": 72,
-            "soft_skills": 55,
-            "education": 84,
-            "projects": 74,
-            "experience": 62,
-            "achievements": 50,
-            "clarity_and_impact": 68,
-            "formatting_readability": 82,
-        },
-        score_breakdown=[
-            {"criterion": "Technical Skills", "weight": 16, "score": 72, "reason": "Core languages listed, missing framework depth."},
-            {"criterion": "Experience & Internships", "weight": 14, "score": 62, "reason": "Limited measurable outcomes in draft bullets."},
-            {"criterion": "Projects", "weight": 12, "score": 74, "reason": "Good academic project presence."},
-            {"criterion": "Contact & Structure", "weight": 10, "score": 64, "reason": "Add GitHub/LinkedIn URLs and phone number."},
-            {"criterion": "Education", "weight": 10, "score": 84, "reason": "Degree and dates clearly formatted."},
-            {"criterion": "Clarity & Measurable Impact", "weight": 10, "score": 68, "reason": "Could strengthen action verbs and metrics."},
-            {"criterion": "Professional Summary", "weight": 8, "score": 45, "reason": "Missing concise opening summary."},
-            {"criterion": "Length & Readability", "weight": 8, "score": 82, "reason": "Readable concise draft."},
-            {"criterion": "Soft Skills", "weight": 6, "score": 55, "reason": "Implicitly suggested; list core collaboration strengths."},
-            {"criterion": "Achievements & Certifications", "weight": 6, "score": 50, "reason": "Add hackathon or course highlights."},
-        ],
-        summary_assessment="Sample earlier draft analysis (71/100). Adding a crisp summary, GitHub link, and quantified outcomes raised the next revision significantly.",
-        strengths=["Clean, easy-to-scan education section.", "Readable document structure."],
-        weaknesses=["Missing opening summary.", "Limited quantifiable project results."],
-        missing_info=["Phone number", "GitHub / LinkedIn links"],
-        suggestions=[{"section": "Professional Summary", "priority": "high", "issue": "No summary opening.", "recommendation": "Add a 2–3 line summary targeting your preferred software role."}],
-        keywords=["React", "REST API", "Git", "PostgreSQL"],
-        next_steps=["Add a professional summary.", "Expand project impact with numbers."],
-        ai_mode="demo",
-        ai_model="cvgenius-sample-demo",
-        status="completed",
-        created_at=now - timedelta(days=10),
-    )
+    # 8 chronological analyses showing realistic improvement: 58 -> 62 -> 66 -> 70 -> 73 -> 76 -> 79 -> 84
+    analysis_timeline = [
+        (resumes[0], 58, 34, "Initial student draft (Sample): basic layout present, missing summary, projects, and links."),
+        (resumes[0], 62, 30, "Added project bullet points (Sample): readability improved, still needs measurable results."),
+        (resumes[1], 66, 25, "Internship v1 (Sample): added SQL and Git skills with clearer section headers."),
+        (resumes[1], 70, 21, "Internship v1 revision (Sample): stronger action verbs improved clarity score."),
+        (resumes[2], 73, 17, "Backend-focused resume (Sample): solid Flask & PostgreSQL stack, add metrics to bullets."),
+        (resumes[2], 76, 12, "Backend revision (Sample): added REST API count and database query speed improvement."),
+        (resumes[3], 79, 8, "Frontend-tailored version (Sample): strong React & Tailwind CSS presentation."),
+        (resumes[4], 84, 2, "Sample Master Full-Stack Resume (84/100, +5 pts vs. previous). Complete contact links, strong Python/Flask/React projects, and quantified internship impact."),
+    ]
 
-    latest_analysis = ResumeAnalysis(
-        user_id=user.id,
-        resume_id=resume_1.id,
-        overall_score=84,
-        section_scores={
-            "contact_and_structure": 92,
-            "professional_summary": 85,
-            "technical_skills": 88,
-            "soft_skills": 80,
-            "education": 88,
-            "projects": 86,
-            "experience": 82,
-            "achievements": 74,
-            "clarity_and_impact": 78,
-            "formatting_readability": 89,
-        },
-        score_breakdown=[
-            {"criterion": "Technical Skills", "weight": 16, "score": 88, "reason": "Strong modern full-stack skill coverage (11 detected)."},
-            {"criterion": "Experience & Internships", "weight": 14, "score": 82, "reason": "Includes measurable query optimization (+25%) and endpoint count."},
-            {"criterion": "Projects", "weight": 12, "score": 86, "reason": "Deployed-ready SaaS and analytics projects clearly explained."},
-            {"criterion": "Contact & Structure", "weight": 10, "score": 92, "reason": "Email, phone, GitHub, and LinkedIn clearly extractable."},
-            {"criterion": "Education", "weight": 10, "score": 88, "reason": "Degree, university, dates, and GPA present."},
-            {"criterion": "Clarity & Measurable Impact", "weight": 10, "score": 78, "reason": "Strong verbs present; a second quantified bullet helps further."},
-            {"criterion": "Professional Summary", "weight": 8, "score": 85, "reason": "Focused opening targeting full-stack roles."},
-            {"criterion": "Length & Readability", "weight": 8, "score": 89, "reason": "Balanced one-page length and clean section rhythm."},
-            {"criterion": "Soft Skills", "weight": 6, "score": 80, "reason": "Balanced collaboration and communication keywords."},
-            {"criterion": "Achievements & Certifications", "weight": 6, "score": 74, "reason": "Includes hackathon finalist and certificate."},
-        ],
-        summary_assessment=(
-            "Sample Demonstration Report: Alex Johnson's revised resume scored 84/100 (+13 points vs. first draft). "
-            "Clear contact links, full-stack projects, and quantified internship impact form a strong foundation. "
-            "Note: This is demonstration sample data — sign up free to analyze your own resume."
-        ),
-        strengths=[
-            "Complete contact header with GitHub and LinkedIn links.",
-            "Strong mix of Python, Flask, React, SQL, and PostgreSQL skills.",
-            "Quantified internship impact (8 REST API endpoints, 25% faster queries).",
-            "Two relevant full-stack & analytics portfolio projects.",
-        ],
-        weaknesses=[
-            "Missing containerization/testing keywords (Docker, pytest) common in production roles.",
-            "Could add one measurable outcome metric to BudgetLens Analytics.",
-        ],
-        missing_info=["Automated testing metrics or deployment link for TaskFlow."],
-        suggestions=[
-            {"section": "Technical Skills", "priority": "medium", "issue": "No DevOps or testing tools listed.", "recommendation": "Add Docker, GitHub Actions, or pytest once you have hands-on project practice."},
-            {"section": "Projects", "priority": "high", "issue": "Second project lacks a concrete result.", "recommendation": "Specify how many transactions/records or chart types BudgetLens processed."},
-        ],
-        keywords=["Docker", "TypeScript", "CI/CD", "Unit Testing", "Pytest"],
-        next_steps=[
-            "Compare this sample resume against a target posting in Job Matching.",
-            "Explore the pre-filled template inside Resume Builder and export a PDF.",
-            "Sign up for a free account to analyze your own PDF or DOCX resume.",
-        ],
-        ai_mode="demo",
-        ai_model="cvgenius-sample-demo",
-        status="completed",
-        created_at=now - timedelta(days=2),
-    )
-    db.session.add_all([prev_analysis, latest_analysis])
+    for idx, (res_obj, sc, days_ago, summary_txt) in enumerate(analysis_timeline):
+        is_latest = idx == len(analysis_timeline) - 1
+        sec_scores = (
+            {
+                "contact_and_structure": 92,
+                "professional_summary": 85,
+                "technical_skills": 88,
+                "soft_skills": 80,
+                "education": 88,
+                "projects": 86,
+                "experience": 82,
+                "achievements": 74,
+                "clarity_and_impact": 78,
+                "formatting_readability": 89,
+            }
+            if is_latest
+            else {
+                "contact_and_structure": max(40, sc - 2),
+                "professional_summary": max(35, sc - 6),
+                "technical_skills": min(92, sc + 4),
+                "soft_skills": max(40, sc - 4),
+                "education": min(92, sc + 10),
+                "projects": sc,
+                "experience": max(35, sc - 5),
+                "achievements": max(35, sc - 10),
+                "clarity_and_impact": max(38, sc - 2),
+                "formatting_readability": min(92, sc + 6),
+            }
+        )
+        breakdown = [
+            {"criterion": "Technical Skills", "weight": 16, "score": sec_scores["technical_skills"], "reason": "Modern full-stack coverage detected in sample resume."},
+            {"criterion": "Experience & Internships", "weight": 14, "score": sec_scores["experience"], "reason": "Quantified API & performance improvements present."},
+            {"criterion": "Projects", "weight": 12, "score": sec_scores["projects"], "reason": "Practical portfolio projects clearly structured."},
+            {"criterion": "Contact & Structure", "weight": 10, "score": sec_scores["contact_and_structure"], "reason": "Email, phone, GitHub, and LinkedIn clearly extractable."},
+            {"criterion": "Education", "weight": 10, "score": sec_scores["education"], "reason": "Degree, institution, dates, and GPA formatted cleanly."},
+            {"criterion": "Clarity & Measurable Impact", "weight": 10, "score": sec_scores["clarity_and_impact"], "reason": "Uses strong verbs; add one more metric for 90+."},
+            {"criterion": "Professional Summary", "weight": 8, "score": sec_scores["professional_summary"], "reason": "Focused 2-line opening targeting full-stack roles."},
+            {"criterion": "Length & Readability", "weight": 8, "score": sec_scores["formatting_readability"], "reason": "Clean balanced one-page layout."},
+            {"criterion": "Soft Skills", "weight": 6, "score": sec_scores["soft_skills"], "reason": "Teamwork & communication keywords included."},
+            {"criterion": "Achievements & Certifications", "weight": 6, "score": sec_scores["achievements"], "reason": "Hackathon finalist and certificate included."},
+        ]
+        db.session.add(
+            ResumeAnalysis(
+                user_id=user.id,
+                resume_id=res_obj.id,
+                overall_score=sc,
+                section_scores=sec_scores,
+                score_breakdown=breakdown,
+                summary_assessment=summary_txt + " (Clearly labelled Demo Sample Data.)",
+                strengths=[
+                    "Complete contact header with GitHub and LinkedIn links.",
+                    "Strong mix of Python, Flask, React, SQL, and PostgreSQL.",
+                    "Quantified internship impact (8 REST API endpoints, 25% faster queries).",
+                ],
+                weaknesses=[
+                    "Missing containerization/testing keywords (Docker, pytest).",
+                    "Second project could include one measurable outcome metric.",
+                ],
+                missing_info=["Live deployment URL for TaskFlow SaaS Tracker."] if is_latest else ["Add LinkedIn URL and quantified bullet outcomes."],
+                suggestions=[
+                    {"section": "Technical Skills", "priority": "medium", "issue": "No DevOps or automated testing tools listed.", "recommendation": "Add Docker or pytest after practicing on a project."},
+                    {"section": "Projects", "priority": "high", "issue": "BudgetLens Analytics lacks numeric impact.", "recommendation": "Include chart count, dataset size, or load-speed gains."},
+                ],
+                keywords=["Docker", "TypeScript", "CI/CD", "Unit Testing", "Pytest"],
+                next_steps=[
+                    "Compare your resume in Job Matching against a target description.",
+                    "Customize the Modern template inside Resume Builder and export PDF.",
+                    "Sign up for a free account to upload and analyze your own resume.",
+                ],
+                ai_mode="demo",
+                ai_model="cvgenius-sample-demo",
+                status="completed",
+                created_at=now - timedelta(days=days_ago),
+            )
+        )
 
-    jd_1 = JobDescription(
-        user_id=user.id,
-        title="[Sample] Full-Stack Software Engineer",
-        company="Demo Tech Co.",
-        raw_text="Looking for a Full-Stack Developer skilled in Python, Flask, React, JavaScript, SQL, PostgreSQL, REST API, Docker, and TypeScript with strong teamwork.",
-        extracted_keywords=["docker", "typescript", "deployment"],
-        created_at=now - timedelta(days=1),
-    )
-    jd_2 = JobDescription(
-        user_id=user.id,
-        title="[Sample] Frontend Developer Intern",
-        company="CloudPixel Studio",
-        raw_text="Seeking a Frontend Intern proficient in React, JavaScript, HTML, CSS, Tailwind CSS, Git, and Figma with good communication skills.",
-        extracted_keywords=["figma", "accessibility"],
-        created_at=now - timedelta(hours=18),
-    )
-    db.session.add_all([jd_1, jd_2])
-    db.session.flush()
-
-    db.session.add_all([
-        JobMatchResult(
+    # 3 Job Matches averaging EXACTLY (74 + 78 + 82) / 3 = 78%
+    jd_specs = [
+        ("[Sample] Software Engineer I", "Apex Systems", 74, ["Python", "SQL", "PostgreSQL", "Git", "REST API"], ["Docker", "AWS", "Kubernetes"]),
+        ("[Sample] Full-Stack Developer", "Northstar Labs", 78, ["Python", "Flask", "React", "JavaScript", "SQL", "PostgreSQL", "REST API", "Teamwork"], ["Docker", "TypeScript"]),
+        ("[Sample] Frontend Developer Intern", "CloudPixel Studio", 82, ["React", "JavaScript", "HTML", "CSS", "Tailwind CSS", "Git", "Communication"], ["Figma", "TypeScript"]),
+    ]
+    for i, (jtitle, comp, pct, matching, missing) in enumerate(jd_specs):
+        jd = JobDescription(
             user_id=user.id,
-            resume_id=resume_1.id,
-            job_description_id=jd_1.id,
-            job_title="[Sample] Full-Stack Software Engineer",
-            match_percentage=78,
-            overall_verdict="Sample comparison showing strong backend/frontend alignment (8/10 core skills matched), with Docker and TypeScript identified as growth areas.",
-            matching_skills=["Python", "Flask", "React", "JavaScript", "SQL", "PostgreSQL", "REST API", "Teamwork"],
-            missing_skills=["Docker", "TypeScript"],
-            present_skills=parsed_fullstack["technical_skills"],
-            required_skills=["Python", "Flask", "React", "JavaScript", "SQL", "PostgreSQL", "REST API", "Docker", "TypeScript", "Teamwork"],
-            relevant_projects=["TaskFlow SaaS Tracker — React, Flask, JWT auth, and PostgreSQL."],
-            relevant_experience=["Software Engineering Intern — Northstar Labs (8 REST API endpoints, 25% faster queries)."],
-            important_keywords=["docker", "typescript", "ci/cd"],
-            suggestions=["Consider building a small Dockerized API demo to strengthen cloud readiness.", "Move React, Python, and PostgreSQL near the top of your Skills section."],
-            ai_mode="demo",
-            created_at=now - timedelta(days=1),
-        ),
-        JobMatchResult(
-            user_id=user.id,
-            resume_id=resume_1.id,
-            job_description_id=jd_2.id,
-            job_title="[Sample] Frontend Developer Intern",
-            match_percentage=86,
-            overall_verdict="Sample comparison showing very strong alignment for a Frontend Intern role; Figma is the only notable missing tool.",
-            matching_skills=["React", "JavaScript", "HTML", "CSS", "Tailwind CSS", "Git", "Communication"],
-            missing_skills=["Figma"],
-            present_skills=parsed_fullstack["technical_skills"],
-            required_skills=["React", "JavaScript", "HTML", "CSS", "Tailwind CSS", "Git", "Figma", "Communication"],
-            relevant_projects=["BudgetLens Analytics — interactive charts and responsive UI."],
-            relevant_experience=["Web Development Intern — Campus Tech Hub."],
-            important_keywords=["figma", "accessibility"],
-            suggestions=["Highlight responsive mobile screenshots and component reuse in project bullets."],
-            ai_mode="demo",
-            created_at=now - timedelta(hours=18),
-        ),
-    ])
+            title=jtitle,
+            company=comp,
+            raw_text=f"Sample job description for {jtitle} at {comp}. Required skills: {', '.join(matching + missing)}.",
+            extracted_keywords=[m.lower() for m in missing],
+            created_at=now - timedelta(days=3 - i),
+        )
+        db.session.add(jd)
+        db.session.flush()
+        db.session.add(
+            JobMatchResult(
+                user_id=user.id,
+                resume_id=resumes[4].id,
+                job_description_id=jd.id,
+                job_title=jtitle,
+                match_percentage=pct,
+                overall_verdict=f"Sample comparison showing {pct}% skill alignment with {jtitle} at {comp}.",
+                matching_skills=matching,
+                missing_skills=missing,
+                present_skills=parsed_fullstack["technical_skills"],
+                required_skills=matching + missing,
+                relevant_projects=["TaskFlow SaaS Tracker — React, Flask, JWT auth, and PostgreSQL."],
+                relevant_experience=["Software Engineering Intern — Northstar Labs (25% faster SQL queries)."],
+                important_keywords=[m.lower() for m in missing],
+                suggestions=[f"Review missing skill(s): {', '.join(missing)}. Only add ones you genuinely know."],
+                ai_mode="demo",
+                created_at=now - timedelta(days=3 - i),
+            )
+        )
 
     db.session.add_all([
-        CareerRecommendation(
-            user_id=user.id,
-            resume_id=resume_1.id,
-            category="skill",
-            title="Learn Docker basics",
-            description="Sample tip: Containerizing your Flask + React app is one of the fastest ways to boost full-stack job readiness.",
-            priority="high",
-        ),
-        CareerRecommendation(
-            user_id=user.id,
-            resume_id=resume_1.id,
-            category="resume",
-            title="Quantify project outcomes",
-            description="Sample tip: Add verifiable numbers such as response time, record volume, or user adoption to project bullets.",
-            priority="high",
-        ),
-        CareerRecommendation(
-            user_id=user.id,
-            resume_id=resume_1.id,
-            category="project",
-            title="Deploy a portfolio project",
-            description="Sample tip: Ship one end-to-end app on Vercel + Render with a clear README and screenshots.",
-            priority="medium",
-        ),
-        CareerRecommendation(
-            user_id=user.id,
-            resume_id=resume_1.id,
-            category="career",
-            title="Tailor resumes per role",
-            description="Sample tip: Keep one master resume and align summary keywords honestly for each target job description.",
-            priority="medium",
-        ),
+        CareerRecommendation(user_id=user.id, resume_id=resumes[4].id, category="skill", title="Learn Docker fundamentals", description="Sample tip: Containerize your Flask + React app to strengthen full-stack deployment readiness.", priority="high"),
+        CareerRecommendation(user_id=user.id, resume_id=resumes[4].id, category="resume", title="Quantify project outcomes", description="Sample tip: Add verifiable numbers such as response time, record count, or user adoption.", priority="high"),
+        CareerRecommendation(user_id=user.id, resume_id=resumes[4].id, category="project", title="Ship a tested API demo", description="Sample tip: Pair a REST API with pytest automated tests and clear GitHub README.", priority="medium"),
+        CareerRecommendation(user_id=user.id, resume_id=resumes[4].id, category="career", title="Tailor each application", description="Sample tip: Reorder summary skills to mirror each target job description honestly.", priority="medium"),
     ])
 
     db.session.add(
@@ -371,23 +306,23 @@ def _seed_demo_workspace(user: User) -> None:
     )
 
     db.session.add_all([
-        CareerChatMessage(user_id=user.id, resume_id=resume_1.id, role="user", content="How can I improve my sample resume score from 84 to 90+?", ai_mode="demo"),
+        CareerChatMessage(user_id=user.id, resume_id=resumes[4].id, role="user", content="How can I improve my sample resume score from 84 to 90+?", ai_mode="demo"),
         CareerChatMessage(
             user_id=user.id,
-            resume_id=resume_1.id,
+            resume_id=resumes[4].id,
             role="assistant",
-            content="### Path from 84 to 90+ (Demo Sample)\n\n- **Quantify BudgetLens Analytics:** add real record counts or chart speed improvements.\n- **Build hands-on DevOps practice:** Dockerize your Flask backend so you can authentically list Docker.\n- **Add automated tests:** a concise pytest suite proves production engineering habits.\n\n*(Sample demo conversation — sign up free to chat about your own resume!)*",
+            content="### Path from 84 to 90+ (Demo Sample)\n\n- **Quantify BudgetLens Analytics:** add real record counts or speed gains.\n- **Build hands-on DevOps practice:** Dockerize your Flask backend so you can authentically list Docker.\n- **Add automated tests:** a concise pytest suite signals production readiness.\n\n*(Sample demo conversation — create a free account to analyze your own resume!)*",
             ai_mode="demo",
         ),
     ])
 
     db.session.add_all([
-        ActivityLog(user_id=user.id, action_type="upload", title="Uploaded sample draft", description="alex_johnson_draft_sample.docx (Sample)", created_at=now - timedelta(days=14)),
-        ActivityLog(user_id=user.id, action_type="analysis", title="Analyzed first draft", description="Scored 71/100 (Sample)", created_at=now - timedelta(days=10)),
-        ActivityLog(user_id=user.id, action_type="upload", title="Uploaded revised resume", description="alex_johnson_fullstack_sample.pdf (Sample)", created_at=now - timedelta(days=9)),
-        ActivityLog(user_id=user.id, action_type="analysis", title="Completed resume analysis", description="Scored 84/100 (+13 pts • Sample)", created_at=now - timedelta(days=2)),
-        ActivityLog(user_id=user.id, action_type="match", title="Matched job description", description="Full-Stack Engineer • 78% (Sample)", created_at=now - timedelta(days=1)),
-        ActivityLog(user_id=user.id, action_type="match", title="Matched job description", description="Frontend Intern • 86% (Sample)", created_at=now - timedelta(hours=18)),
+        ActivityLog(user_id=user.id, action_type="upload", title="Uploaded master resume", description="alex_fullstack_master_sample.pdf (Sample)", created_at=now - timedelta(days=3)),
+        ActivityLog(user_id=user.id, action_type="analysis", title="Completed resume analysis", description="Master resume scored 84/100 (+5 pts • Sample)", created_at=now - timedelta(days=2)),
+        ActivityLog(user_id=user.id, action_type="match", title="Matched Software Engineer I", description="Apex Systems • 74% match (Sample)", created_at=now - timedelta(days=3)),
+        ActivityLog(user_id=user.id, action_type="match", title="Matched Full-Stack Developer", description="Northstar Labs • 78% match (Sample)", created_at=now - timedelta(days=2)),
+        ActivityLog(user_id=user.id, action_type="match", title="Matched Frontend Intern", description="CloudPixel Studio • 82% match (Sample)", created_at=now - timedelta(days=1)),
+        ActivityLog(user_id=user.id, action_type="builder", title="Saved Modern resume draft", description="Alex Johnson — Modern Template (Sample)", created_at=now - timedelta(hours=10)),
     ])
 
     db.session.commit()

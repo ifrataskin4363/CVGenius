@@ -311,17 +311,20 @@ def test_demo_account_isolation_and_restrictions(client):
     # Demo dashboard returns rich seeded sample data (idempotent!)
     ov = client.get("/api/dashboard/overview", headers=demo_headers).get_json()
     assert ov["is_new_user"] is False
-    assert ov["stats"]["total_resumes"] == 2
-    assert ov["stats"]["completed_analyses"] == 2
+    assert ov["stats"]["total_resumes"] == 5
+    assert ov["stats"]["completed_analyses"] == 8
     assert ov["stats"]["latest_score"] == 84
-    assert ov["stats"]["previous_score"] == 71
-    assert ov["stats"]["score_delta"] == 13
-    assert ov["stats"]["total_job_matches"] == 2
+    assert ov["stats"]["previous_score"] == 79
+    assert ov["stats"]["score_delta"] == 5
+    assert ov["stats"]["average_match_score"] == 78
+    assert ov["stats"]["total_job_matches"] == 3
+    assert len(ov["recent_matches"]) == 3
+    assert len(ov["recent_analyses"]) == 6
     assert len(ov["role_recommendations"]) >= 1
 
     # Calling demo login again does NOT duplicate sample records
     client.post("/api/auth/demo")
-    assert client.get("/api/resumes", headers=demo_headers).get_json()["resumes"].__len__() == 2
+    assert len(client.get("/api/resumes", headers=demo_headers).get_json()["resumes"]) == 5
 
     # STRICT ISOLATION: demo cannot view Alice's resume
     assert client.get(f"/api/resumes/{alice_resume_id}", headers=demo_headers).status_code == 404

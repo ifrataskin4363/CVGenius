@@ -471,17 +471,21 @@ export function LandingPage() {
   const [openFaq, setOpenFaq] = useState(0)
   const [infoKey, setInfoKey] = useState(null)
   const [demoLoading, setDemoLoading] = useState(false)
+  const [demoError, setDemoError] = useState('')
 
   const ctaTarget = isAuthenticated ? '/dashboard' : '/signup'
 
   const handleTryDemo = async () => {
+    setDemoError('')
     setDemoLoading(true)
     try {
       await loginDemo()
       toast.success('Welcome to CVGenius Demo! Viewing sample data for Alex Johnson.')
       navigate('/dashboard')
     } catch (err) {
-      toast.error(getApiError(err, 'Could not start demo session right now.'))
+      const msg = getApiError(err, 'Could not start demo session right now.')
+      setDemoError(msg)
+      toast.error(msg)
     } finally {
       setDemoLoading(false)
     }
@@ -651,6 +655,12 @@ export function LandingPage() {
                 Explore Features
               </a>
             </div>
+
+            {demoError && (
+              <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-left text-xs font-medium text-rose-700 lg:max-w-lg">
+                {demoError}
+              </div>
+            )}
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-xs font-semibold text-[#77758A] lg:justify-start">
               {[

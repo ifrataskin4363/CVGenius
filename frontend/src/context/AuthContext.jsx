@@ -81,12 +81,16 @@ export function AuthProvider({ children }) {
   }
 
   const loginDemo = async () => {
-    const { data } = await api.post('/auth/demo')
-    // Keep demo sessions in sessionStorage so they expire when the tab closes
+    const { data } = await api.post('/auth/demo', {})
+    if (!data?.access_token || !data?.user) {
+      throw new Error('Demo server did not return a valid session token.')
+    }
+    // sessionStorage survives page refreshes while expiring cleanly when the tab closes
     writeSession(data.access_token, data.user, false)
     setToken(data.access_token)
     setUser(data.user)
     setSettings(data.settings || {})
+    setLoading(false)
     return data
   }
 

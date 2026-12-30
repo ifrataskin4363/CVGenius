@@ -156,6 +156,13 @@ def overview(user: User):
         else []
     )
 
+    recent_analyses = (
+        ResumeAnalysis.query.filter_by(user_id=user.id)
+        .order_by(ResumeAnalysis.created_at.desc())
+        .limit(6)
+        .all()
+    )
+
     return jsonify(
         {
             "ai_mode": "live" if is_live_ai_configured() else "demo",
@@ -177,5 +184,6 @@ def overview(user: User):
             "career_insights": career_insights,
             "role_recommendations": role_recommendations,
             "recent_matches": [m.to_dict() for m in matches[:3]],
+            "recent_analyses": [a.to_dict() for a in recent_analyses],
         }
     )

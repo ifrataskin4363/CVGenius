@@ -105,6 +105,8 @@ export function DashboardOverviewPage() {
   const missingFromMatch = data?.latest_match_missing_skills || []
   const recommendedKeywords = latest?.keywords || []
   const roleRecs = data?.role_recommendations || []
+  const recentMatches = data?.recent_matches || []
+  const recentAnalyses = data?.recent_analyses || []
   const sectionEntries = Object.entries(latest?.section_scores || {})
     .sort((a, b) => b[1] - a[1])
     .slice(0, 8)
@@ -770,6 +772,120 @@ export function DashboardOverviewPage() {
                 <Bot className="h-4 w-4 text-cv-purple" />
                 Ask AI Assistant
               </Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 5. Job Matching Overview + 6. Resume Analysis History */}
+      <section className="grid gap-6 lg:grid-cols-12">
+        {/* Job Matching Overview */}
+        <div className="card flex flex-col p-5 sm:p-6 lg:col-span-5 animate-fade-up">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-cv-text">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-cv-warning">
+                <Target className="h-4 w-4" />
+              </span>
+              Job Matching Overview
+            </h3>
+            <Link to="/dashboard/matcher" className="text-xs font-semibold text-cv-purple hover:text-cv-pink">
+              Open Matcher →
+            </Link>
+          </div>
+
+          {recentMatches.length > 0 ? (
+            <div className="space-y-3">
+              {recentMatches.map((m) => (
+                <Link
+                  key={m.id}
+                  to="/dashboard/matcher"
+                  className="block rounded-xl border border-cv-border bg-cv-bg p-3.5 transition hover:border-cv-purple/35 hover:bg-white"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-cv-text">{m.job_title}</p>
+                      <p className="truncate text-[11px] text-cv-text-secondary">
+                        {m.company || m.resume_title}
+                      </p>
+                    </div>
+                    <span className="badge-purple shrink-0 py-0.5 text-[11px] tabular-nums">
+                      {m.match_percentage}%
+                    </span>
+                  </div>
+                  <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-cv-border">
+                    <div
+                      className="brand-gradient h-full rounded-full"
+                      style={{ width: `${m.match_percentage}%` }}
+                    />
+                  </div>
+                  {m.missing_skills?.length > 0 && (
+                    <p className="mt-2 truncate text-[10px] text-amber-800">
+                      <strong>Missing:</strong> {m.missing_skills.slice(0, 3).join(', ')}
+                    </p>
+                  )}
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-cv-border bg-cv-bg p-5 text-center">
+              <p className="text-xs font-semibold text-cv-text">No job matches yet</p>
+              <p className="mt-1 text-[11px] text-cv-text-secondary">
+                Compare any resume against a job description to see match percentages here.
+              </p>
+              <Link to="/dashboard/matcher" className="btn-secondary mt-3 py-1.5 text-xs">
+                Match a Job
+              </Link>
+            </div>
+          )}
+        </div>
+
+        {/* Resume Analysis History */}
+        <div className="card flex flex-col p-5 sm:p-6 lg:col-span-7 animate-fade-up">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-cv-text">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FDF0F9] text-cv-pink">
+                <FileSearch className="h-4 w-4" />
+              </span>
+              Resume Analysis History
+            </h3>
+            <Link to="/dashboard/history" className="text-xs font-semibold text-cv-purple hover:text-cv-pink">
+              All Reports →
+            </Link>
+          </div>
+
+          {recentAnalyses.length > 0 ? (
+            <div className="space-y-2.5">
+              {recentAnalyses.map((rep) => (
+                <Link
+                  key={rep.id}
+                  to={`/dashboard/analyzer?report=${rep.id}`}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cv-border bg-cv-bg px-4 py-3 transition hover:border-cv-purple/35 hover:bg-white sm:flex-nowrap"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-cv-text">{rep.resume_title}</p>
+                    <p className="text-[11px] text-cv-text-secondary">
+                      {formatDateTime(rep.created_at)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <AiModeBadge mode={rep.ai_mode} />
+                    <span
+                      className="min-w-[54px] text-right text-sm font-extrabold tabular-nums"
+                      style={{ color: scoreColor(rep.overall_score) }}
+                    >
+                      {rep.overall_score}/100
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 text-cv-muted" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-cv-border bg-cv-bg p-5 text-center">
+              <p className="text-xs font-semibold text-cv-text">No analysis reports yet</p>
+              <p className="mt-1 text-[11px] text-cv-text-secondary">
+                Completed resume analyses appear here for quick access.
+              </p>
             </div>
           )}
         </div>
