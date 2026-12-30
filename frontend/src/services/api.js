@@ -3,15 +3,15 @@ import axios from 'axios'
 function normalizeApiBaseUrl(rawUrl) {
   const trimmed = (rawUrl || '').trim().replace(/\/+$/, '')
   if (!trimmed) {
-    // Local Vite dev proxy handles /api -> http://127.0.0.1:5000
+    // Same-origin /api works in both:
+    // - Local dev (Vite proxy -> http://127.0.0.1:5000, or `vercel dev`)
+    // - Vercel multi-service deployment (vercel.json rewrites /api/(.*) -> backend service)
     return '/api'
   }
   return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`
 }
 
 export const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL)
-export const IS_API_CONFIGURED_IN_PROD =
-  import.meta.env.DEV || Boolean((import.meta.env.VITE_API_BASE_URL || '').trim())
 
 export function getStoredToken() {
   return localStorage.getItem('cvgenius_token') || sessionStorage.getItem('cvgenius_token')
@@ -73,20 +73,17 @@ api.interceptors.response.use(
 export function getApiError(err, fallback = 'Something went wrong. Please try again.') {
   if (err?.response?.data?.error) return err.response.data.error
   const status = err?.response?.status
-  if (!IS_API_CONFIGURED_IN_PROD && (status === 404 || status === 405 || !status)) {
-    return 'Production backend URL is not configured. In Vercel → Project Settings → Environment Variables, set VITE_API_BASE_URL to your deployed Flask backend URL (e.g. https://cvgenius-backend.onrender.com/api), then redeploy.'
-  }
   if (status === 405) {
-    return 'API endpoint rejected this request (405). Verify VITE_API_BASE_URL points to your live Flask backend (not your Vercel frontend URL) and redeploy.'
+    return 'API endpoint rejected this request (405). Verify your Vercel services rewrite routes /api/(.*) to the backend service (or set VITE_API_BASE_URL if hosted separately).'
   }
   if (status === 404) {
-    return 'API endpoint not found (404). Verify your deployed Flask backend is running the latest commit and VITE_API_BASE_URL ends with /api.'
+    return 'API endpoint not found (404). Verify the backend service is deployed with the latest commit and mounted at /api.'
   }
   if (status === 503) {
     return 'Backend server is unreachable or starting up (cold start). Please wait a few seconds and try again.'
   }
   if (err?.code === 'ERR_NETWORK') {
-    return 'Cannot connect to the CVGenius backend API. Check that the Flask server is live and CORS_ORIGINS includes this website domain.'
+    return 'Cannot connect to the CVGenius backend API. Verify the backend service is live and reachable.'
   }
   return err?.message || fallback
 }

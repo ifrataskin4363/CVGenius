@@ -17,14 +17,27 @@ class Config:
     JWT_HEADER_NAME = "Authorization"
     JWT_HEADER_TYPE = "Bearer"
 
+    IS_VERCEL = bool(os.getenv("VERCEL"))
+
     raw_db_url = os.getenv("DATABASE_URL", "").strip()
     if raw_db_url.startswith("postgres://"):
         raw_db_url = raw_db_url.replace("postgres://", "postgresql://", 1)
-    SQLALCHEMY_DATABASE_URI = raw_db_url or f"sqlite:///{(BASE_DIR / 'cvgenius.db').as_posix()}"
+    if raw_db_url and not (IS_VERCEL and raw_db_url.startswith("sqlite:///") and not raw_db_url.startswith("sqlite:////tmp/")):
+        SQLALCHEMY_DATABASE_URI = raw_db_url
+    elif IS_VERCEL:
+        # Vercel serverless bundle is read-only; /tmp is writable but ephemeral.
+        # Configure a persistent PostgreSQL DATABASE_URL in Vercel Environment Variables for production.
+        SQLALCHEMY_DATABASE_URI = "sqlite:////tmp/cvgenius.db"
+    else:
+        SQLALCHEMY_DATABASE_URI = f"sqlite:///{(BASE_DIR / 'cvgenius.db').as_posix()}"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
 
-    UPLOAD_FOLDER = str((BASE_DIR / os.getenv("UPLOAD_FOLDER", "uploads")).resolve())
+    raw_upload_folder = os.getenv("UPLOAD_FOLDER", "uploads").strip()
+    if IS_VERCEL and not os.path.isabs(raw_upload_folder):
+        UPLOAD_FOLDER = str((Path("/tmp") / raw_upload_folder).resolve())
+    else:
+        UPLOAD_FOLDER = str((BASE_DIR / raw_upload_folder).resolve())
     MAX_CONTENT_LENGTH_MB = int(os.getenv("MAX_CONTENT_LENGTH_MB", "5"))
     MAX_CONTENT_LENGTH = MAX_CONTENT_LENGTH_MB * 1024 * 1024
     ALLOWED_EXTENSIONS = {"pdf", "docx"}
@@ -36,6 +49,11 @@ class Config:
         ).split(",")
         if origin.strip()
     ]
+    vercel_url = os.getenv("VERCEL_URL", "").strip()
+    if vercel_url:
+        origin = vercel_url if vercel_url.startswith("http") else f"https://{vercel_url}"
+        if origin not in CORS_ORIGINS:
+            CORS_ORIGINS.append(origin)
     # Optional regex for Vercel preview URLs (e.g., ^https://cvgenius-.*\.vercel\.app$)
     CORS_ORIGIN_REGEX = os.getenv("CORS_ORIGIN_REGEX", "").strip()
 
