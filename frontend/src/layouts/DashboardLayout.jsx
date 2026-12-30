@@ -14,6 +14,7 @@ import {
   Menu,
   Search,
   Settings,
+  Sparkles,
   Target,
   X,
 } from 'lucide-react'
@@ -57,7 +58,7 @@ function getPageTitle(pathname) {
 }
 
 export function DashboardLayout() {
-  const { user, logout } = useAuth()
+  const { user, isDemo, logout } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
@@ -193,7 +194,7 @@ export function DashboardLayout() {
           />
           <aside className="relative flex w-[min(82vw,17rem)] max-w-full flex-col border-r border-cv-border bg-white shadow-card-hover">
             <div className="flex h-16 items-center justify-between border-b border-cv-border px-4">
-              <Logo size="md" />
+              <Logo size="md" compact />
               <button
                 onClick={() => setMobileOpen(false)}
                 className="rounded-lg p-1.5 text-cv-muted hover:bg-cv-secondary hover:text-cv-text"
@@ -239,6 +240,12 @@ export function DashboardLayout() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {isDemo && (
+              <span className="hidden items-center gap-1.5 rounded-full border border-cv-pink/25 bg-[#FDF0F9] px-3 py-1 text-[11px] font-bold text-[#B92E8C] sm:inline-flex">
+                <Sparkles className="h-3 w-3" />
+                Demo Account
+              </span>
+            )}
             <form onSubmit={handleQuickJump} className="relative hidden md:block">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cv-muted" />
               <input
@@ -336,6 +343,29 @@ export function DashboardLayout() {
 
         {/* Page Body */}
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8 animate-fade-in">
+          {isDemo && (
+            <div className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-cv-purple/25 bg-gradient-to-r from-[#F1EEFF] via-white to-[#FDF0F9] px-4 py-3 text-xs shadow-sm sm:flex-row sm:items-center sm:px-5">
+              <div className="flex items-start gap-2.5 sm:items-center">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-cv-pink shadow-sm">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <p className="leading-relaxed text-cv-text-secondary">
+                  <strong className="font-bold text-cv-text">Demo Account (Alex Johnson • demo@cvgenius.com):</strong>{' '}
+                  You are exploring clearly labelled sample data. Editing/uploading is restricted in demo mode.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await logout()
+                  navigate('/signup', { replace: true })
+                }}
+                className="btn-primary shrink-0 py-1.5 px-4 text-xs"
+              >
+                Create Free Account
+              </button>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

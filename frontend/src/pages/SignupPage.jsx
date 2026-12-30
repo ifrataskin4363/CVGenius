@@ -1,13 +1,13 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, Loader2, UserPlus } from 'lucide-react'
+import { Eye, EyeOff, Loader2, Sparkles, UserPlus } from 'lucide-react'
 import { AuthShell } from '../components/AuthShell'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { getApiError } from '../services/api'
 
 export function SignupPage() {
-  const { register } = useAuth()
+  const { register, loginDemo } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
 
@@ -20,6 +20,21 @@ export function SignupPage() {
   const [showPw, setShowPw] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [demoLoading, setDemoLoading] = useState(false)
+
+  const handleDemo = async () => {
+    setError('')
+    setDemoLoading(true)
+    try {
+      await loginDemo()
+      toast.success('Welcome to CVGenius Demo! Exploring Alex Johnson’s sample profile.')
+      navigate('/dashboard', { replace: true })
+    } catch (err) {
+      setError(getApiError(err, 'Could not start demo session right now.'))
+    } finally {
+      setDemoLoading(false)
+    }
+  }
 
   const update = (k, v) => setForm((prev) => ({ ...prev, [k]: v }))
 
@@ -133,9 +148,25 @@ export function SignupPage() {
           />
         </div>
 
-        <button type="submit" disabled={loading} className="btn-primary w-full py-3">
+        <button type="submit" disabled={loading || demoLoading} className="btn-primary w-full py-3">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
           {loading ? 'Creating account...' : 'Create Account'}
+        </button>
+
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-cv-border" />
+          <span className="mx-3 text-[11px] font-semibold uppercase tracking-wider text-cv-muted">or</span>
+          <div className="flex-grow border-t border-cv-border" />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleDemo}
+          disabled={loading || demoLoading}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-cv-purple/30 bg-cv-secondary px-5 py-3 text-sm font-bold text-cv-purple transition hover:border-cv-purple/50 hover:bg-[#E9E3FF] disabled:opacity-60"
+        >
+          {demoLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-cv-pink" />}
+          {demoLoading ? 'Starting Demo...' : 'Try Demo Account'}
         </button>
 
         <p className="pt-2 text-center text-sm text-cv-text-secondary">

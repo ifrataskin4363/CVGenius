@@ -1,0 +1,24 @@
+<svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="cvg-c" x1="6" y1="6" x2="39" y2="41" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6D28D9"/>
+      <stop offset="52%" stop-color="#9333EA"/>
+      <stop offset="100%" stop-color="#D946A8"/>
+    </linearGradient>
+    <linearGradient id="cvg-v" x1="15" y1="19" x2="31" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7654E8"/>
+      <stop offset="100%" stop-color="#D946A8"/>
+    </linearGradient>
+    <linearGradient id="cvg-n" x1="29" y1="19" x2="43" y2="9" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#D946A8"/>
+    </linearGradient>
+  </defs>
+  <path d="M 33.4 13.8 A 14.8 14.8 0 1 0 33.4 34.2" stroke="url(#cvg-c)" stroke-width="5.4" stroke-linecap="round"/>
+  <path d="M 16.4 20.8 L 22.8 29 L 29.8 19.6" stroke="url(#cvg-v)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 29.8 19.6 L 38.6 10.6 M 38.6 10.6 L 41.8 22.2 M 29.8 19.6 L 41.8 22.2" stroke="url(#cvg-n)" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.68"/>
+  <circle cx="29.8" cy="19.6" r="2.0" fill="#7654E8"/>
+  <circle cx="38.6" cy="10.6" r="3.0" fill="#D946A8"/>
+  <circle cx="38.6" cy="10.6" r="1.15" fill="#FFFFFF" fill-opacity="0.92"/>
+  <path d="M 41.8 18.6 L 42.9 21.1 L 45.4 22.2 L 42.9 23.3 L 41.8 25.8 L 40.7 23.3 L 38.2 22.2 L 40.7 21.1 Z" fill="#9333EA"/>
+</svg>

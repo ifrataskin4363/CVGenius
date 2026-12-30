@@ -6,8 +6,9 @@ from flask_jwt_extended import create_access_token
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import check_password_hash, generate_password_hash
 from app.extensions import db, limiter
-from app.middleware.auth import require_user
+from app.middleware.auth import demo_blocked_response, is_demo_user, require_user
 from app.models import PasswordResetToken, User, UserSettings
+from app.services.demo_seed import DEMO_EMAIL, get_or_create_demo_user
 from app.utils.security import (
     hash_token,
     is_valid_email,
@@ -102,6 +103,42 @@ def register():
         return jsonify({"error": "Unable to complete registration right now. Please try again."}), 500
 
 
+@auth_bp.post("/demo")
+@limiter.limit("30 per hour")
+def demo_login():
+    """Issue a restricted, short-lived session for the dedicated Demo Account."""
+    try:
+        user = get_or_create_demo_user()
+        settings = user.settings or UserSettings(user_id=user.id)
+        if not user.settings:
+            db.session.add(settings)
+            db.session.commit()
+
+        token = create_access_token(
+            identity=str(user.id),
+            expires_delta=timedelta(hours=2),
+            additional_claims={"is_demo": True, "role": "demo"},
+        )
+        return jsonify(
+            {
+                "message": "Signed in to CVGenius Demo Account.",
+                "access_token": token,
+                "user": user.to_dict(),
+                "settings": settings.to_dict(),
+                "is_demo": True,
+                "expires_in_hours": 2,
+            }
+        )
+    except SQLAlchemyError as exc:
+        db.session.rollback()
+        logger.exception("Database error during demo login: %s", type(exc).__name__)
+        return jsonify({"error": "Unable to start demo session right now. Please try again."}), 500
+    except Exception as exc:
+        db.session.rollback()
+        logger.exception("Unexpected error during demo login: %s", type(exc).__name__)
+        return jsonify({"error": "Unable to start demo session right now. Please try again."}), 500
+
+
 @auth_bp.post("/login")
 @limiter.limit("30 per hour")
 def login():
@@ -111,6 +148,9 @@ def login():
 
     if not email or not isinstance(password, str) or not password:
         return jsonify({"error": "Email and password are required."}), 400
+
+    if email == DEMO_EMAIL:
+        return jsonify({"error": 'Please use the "Try Demo Account" button to explore the demo profile.'}), 403
 
     try:
         user = User.query.filter_by(email=email).first()
@@ -168,6 +208,8 @@ def forgot_password():
     email = normalize_email(data.get("email", ""))
     if not email:
         return jsonify({"error": "Please enter your email address."}), 400
+    if email == DEMO_EMAIL:
+        return jsonify({"error": "Password reset is disabled for the Demo Account."}), 403
 
     user = User.query.filter_by(email=email).first()
     dev_reset_token = None
@@ -237,6 +279,8 @@ def reset_password():
 @auth_bp.post("/change-password")
 @require_user
 def change_password(user: User):
+    if is_demo_user(user):
+        return demo_blocked_response("change the account password")
     data = _get_json_dict()
     current_password = data.get("current_password") or ""
     new_password = data.get("new_password") or ""

@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify, request
 from app.ai.llm_client import DailyLimitExceededError, LLMError
 from app.ai.service import match_job_description
 from app.extensions import db, limiter
-from app.middleware.auth import require_user
+from app.middleware.auth import demo_blocked_response, is_demo_user, require_user
 from app.models import JobDescription, JobMatchResult, Resume, User
 from app.utils.security import log_activity, sanitize_text
 
@@ -13,6 +13,8 @@ matcher_bp = Blueprint("matcher", __name__, url_prefix="/api/matcher")
 @require_user
 @limiter.limit("30 per hour")
 def compare_job(user: User):
+    if is_demo_user(user):
+        return demo_blocked_response("save new job comparisons")
     data = request.get_json(silent=True) or {}
     resume_id = data.get("resume_id")
     job_title = sanitize_text(data.get("job_title", ""), 200)
@@ -102,6 +104,8 @@ def get_match(user: User, match_id: int):
 @matcher_bp.delete("/<int:match_id>")
 @require_user
 def delete_match(user: User, match_id: int):
+    if is_demo_user(user):
+        return demo_blocked_response("delete sample comparisons")
     match = JobMatchResult.query.filter_by(id=match_id, user_id=user.id).first()
     if not match:
         return jsonify({"error": "Comparison report not found."}), 404

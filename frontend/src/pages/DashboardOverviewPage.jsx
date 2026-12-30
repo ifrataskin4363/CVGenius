@@ -58,7 +58,7 @@ const REC_ICONS = {
 }
 
 export function DashboardOverviewPage() {
-  const { user } = useAuth()
+  const { user, isDemo } = useAuth()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -200,17 +200,33 @@ export function DashboardOverviewPage() {
         <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="min-w-0 max-w-2xl">
             <div className="mb-3 flex flex-wrap items-center gap-2.5">
+              {isDemo && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-cv-pink/30 bg-[#FDF0F9] px-3 py-0.5 text-[11px] font-bold text-[#B92E8C]">
+                  <Sparkles className="h-3 w-3" />
+                  Demo Account • Sample Data
+                </span>
+              )}
               <AiModeBadge mode={data?.ai_mode || 'demo'} />
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/75 px-3 py-0.5 text-[11px] font-semibold text-cv-text-secondary backdrop-blur-sm">
                 <Sparkles className="h-3 w-3 text-cv-purple" />
-                CVGenius Workspace
+                {isDemo ? 'Demo User Profile' : 'CVGenius Workspace'}
               </span>
             </div>
             <h2 className="text-2xl font-extrabold tracking-tight text-cv-text sm:text-3xl lg:text-[34px]">
-              Welcome back, <span className="brand-gradient-text">{firstName}!</span>
+              {isDemo ? (
+                <>
+                  Welcome to <span className="brand-gradient-text">CVGenius Demo!</span>
+                </>
+              ) : (
+                <>
+                  Welcome back, <span className="brand-gradient-text">{firstName}!</span>
+                </>
+              )}
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-cv-text-secondary sm:text-[15px]">
-              Track your real resume quality, sharpen high-impact skills, and tailor your next application with clarity.
+              {isDemo
+                ? 'Explore AI-powered career intelligence using realistic sample data for Alex Johnson.'
+                : 'Track your real resume quality, sharpen high-impact skills, and tailor your next application with clarity.'}
             </p>
             <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-cv-text">
               <span className="rounded-xl border border-white/90 bg-white/80 px-3 py-1.5 shadow-sm">

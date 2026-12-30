@@ -16,6 +16,24 @@ def get_current_user() -> User | None:
     return db.session.get(User, user_id)
 
 
+def is_demo_user(user: User | None) -> bool:
+    return bool(user and getattr(user, "role", "") == "demo")
+
+
+def demo_blocked_response(action: str = "modify data"):
+    return (
+        jsonify(
+            {
+                "error": (
+                    f"Demo Account cannot {action}. "
+                    "Sign up for a free account to upload, save, and manage your own resumes."
+                )
+            }
+        ),
+        403,
+    )
+
+
 def require_user(fn):
     """Ensure request has a valid JWT belonging to an existing user."""
 

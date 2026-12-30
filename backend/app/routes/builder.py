@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify, request, send_file
 from app.extensions import db
-from app.middleware.auth import require_user
+from app.middleware.auth import demo_blocked_response, is_demo_user, require_user
 from app.models import SavedResume, User
 from app.services.pdf_generator import DEFAULT_ORDER, generate_resume_pdf
 from app.utils.security import log_activity, sanitize_text
@@ -24,6 +24,8 @@ def list_saved_resumes(user: User):
 @builder_bp.post("/resumes")
 @require_user
 def create_saved_resume(user: User):
+    if is_demo_user(user):
+        return demo_blocked_response("save new drafts")
     data = request.get_json(silent=True) or {}
     title = sanitize_text(data.get("title", ""), 180) or "Untitled Resume"
     template = data.get("template", "modern")
@@ -57,6 +59,8 @@ def get_saved_resume(user: User, draft_id: int):
 @builder_bp.put("/resumes/<int:draft_id>")
 @require_user
 def update_saved_resume(user: User, draft_id: int):
+    if is_demo_user(user):
+        return demo_blocked_response("modify sample drafts")
     item = SavedResume.query.filter_by(id=draft_id, user_id=user.id).first()
     if not item:
         return jsonify({"error": "Saved resume not found."}), 404
@@ -78,6 +82,8 @@ def update_saved_resume(user: User, draft_id: int):
 @builder_bp.delete("/resumes/<int:draft_id>")
 @require_user
 def delete_saved_resume(user: User, draft_id: int):
+    if is_demo_user(user):
+        return demo_blocked_response("delete sample drafts")
     item = SavedResume.query.filter_by(id=draft_id, user_id=user.id).first()
     if not item:
         return jsonify({"error": "Saved resume not found."}), 404
@@ -99,8 +105,9 @@ def export_pdf(user: User):
     safe_name = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in title).strip("_") or "CVGenius_Resume"
 
     pdf_buffer = generate_resume_pdf(content, template=template, section_order=section_order)
-    log_activity(db, user.id, "export", "Exported PDF resume", f"{title} ({template})")
-    db.session.commit()
+    if not is_demo_user(user):
+        log_activity(db, user.id, "export", "Exported PDF resume", f"{title} ({template})")
+        db.session.commit()
 
     return send_file(
         pdf_buffer,

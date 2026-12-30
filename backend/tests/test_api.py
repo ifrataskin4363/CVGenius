@@ -278,3 +278,71 @@ def test_full_pdf_docx_upload_analysis_match_assistant_builder_and_isolation(cli
     del_acc = client.delete("/api/settings/account", json={"confirmation": "DELETE"}, headers=alice_headers)
     assert del_acc.status_code == 200
     assert client.get("/api/auth/me", headers=alice_headers).status_code == 401
+
+
+def test_demo_account_isolation_and_restrictions(client):
+    # Create a real user first with private data
+    alice_headers, _ = register_and_login(client, "Alice Private", "alice.private@example.com")
+    docx_bytes = build_sample_docx_bytes()
+    up = client.post(
+        "/api/resumes/upload",
+        data={"file": (io.BytesIO(docx_bytes), "alice_secret.docx")},
+        headers=alice_headers,
+        content_type="multipart/form-data",
+    )
+    assert up.status_code == 201
+    alice_resume_id = up.get_json()["resume"]["id"]
+
+    # Demo login via dedicated endpoint
+    demo_res = client.post("/api/auth/demo")
+    assert demo_res.status_code == 200
+    demo_body = demo_res.get_json()
+    assert demo_body["is_demo"] is True
+    assert demo_body["expires_in_hours"] == 2
+    assert demo_body["user"]["full_name"] == "Alex Johnson"
+    assert demo_body["user"]["email"] == "demo@cvgenius.com"
+    assert demo_body["user"]["role"] == "demo"
+    demo_headers = {"Authorization": f"Bearer {demo_body['access_token']}"}
+
+    # Normal password login and forgot password blocked for demo@cvgenius.com
+    assert client.post("/api/auth/login", json={"email": "demo@cvgenius.com", "password": "Password123"}).status_code == 403
+    assert client.post("/api/auth/forgot-password", json={"email": "demo@cvgenius.com"}).status_code == 403
+
+    # Demo dashboard returns rich seeded sample data (idempotent!)
+    ov = client.get("/api/dashboard/overview", headers=demo_headers).get_json()
+    assert ov["is_new_user"] is False
+    assert ov["stats"]["total_resumes"] == 2
+    assert ov["stats"]["completed_analyses"] == 2
+    assert ov["stats"]["latest_score"] == 84
+    assert ov["stats"]["previous_score"] == 71
+    assert ov["stats"]["score_delta"] == 13
+    assert ov["stats"]["total_job_matches"] == 2
+    assert len(ov["role_recommendations"]) >= 1
+
+    # Calling demo login again does NOT duplicate sample records
+    client.post("/api/auth/demo")
+    assert client.get("/api/resumes", headers=demo_headers).get_json()["resumes"].__len__() == 2
+
+    # STRICT ISOLATION: demo cannot view Alice's resume
+    assert client.get(f"/api/resumes/{alice_resume_id}", headers=demo_headers).status_code == 404
+    demo_resumes = client.get("/api/resumes", headers=demo_headers).get_json()["resumes"]
+    assert all("alice_secret" not in r["original_filename"] for r in demo_resumes)
+
+    # Read-only mutation guards return 403
+    sample_id = demo_resumes[0]["id"]
+    assert client.post("/api/resumes/upload", data={"file": (io.BytesIO(docx_bytes), "x.docx")}, headers=demo_headers, content_type="multipart/form-data").status_code == 403
+    assert client.patch(f"/api/resumes/{sample_id}", json={"title": "Tampered"}, headers=demo_headers).status_code == 403
+    assert client.delete(f"/api/resumes/{sample_id}", headers=demo_headers).status_code == 403
+    assert client.post("/api/matcher/compare", json={"resume_id": sample_id, "job_title": "Dev", "job_description": "x" * 60}, headers=demo_headers).status_code == 403
+    assert client.post("/api/assistant/chat", json={"message": "hello"}, headers=demo_headers).status_code == 403
+    assert client.delete("/api/assistant/messages", headers=demo_headers).status_code == 403
+    assert client.put("/api/settings", json={"full_name": "Hacked"}, headers=demo_headers).status_code == 403
+    assert client.delete("/api/settings/account", json={"confirmation": "DELETE"}, headers=demo_headers).status_code == 403
+    assert client.post("/api/auth/change-password", json={"current_password": "a", "new_password": "Password123"}, headers=demo_headers).status_code == 403
+
+    # Demo CAN still export sample analysis PDF & logout cleanly
+    analysis_id = ov["latest_analysis"]["id"]
+    pdf_rep = client.get(f"/api/resumes/analyses/{analysis_id}/export-pdf", headers=demo_headers)
+    assert pdf_rep.status_code == 200
+    assert pdf_rep.data.startswith(b"%PDF-")
+    assert client.post("/api/auth/logout", headers=demo_headers).status_code == 200

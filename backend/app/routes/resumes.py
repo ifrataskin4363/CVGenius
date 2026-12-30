@@ -3,7 +3,7 @@ from flask import Blueprint, current_app, jsonify, request, send_file
 from app.ai.llm_client import DailyLimitExceededError, LLMError
 from app.ai.service import analyze_resume
 from app.extensions import db, limiter
-from app.middleware.auth import require_user
+from app.middleware.auth import demo_blocked_response, is_demo_user, require_user
 from app.models import CareerRecommendation, Resume, ResumeAnalysis, User
 from app.services.document_parser import (
     DocumentExtractionError,
@@ -38,6 +38,8 @@ def list_resumes(user: User):
 @require_user
 @limiter.limit("30 per hour")
 def upload_resume(user: User):
+    if is_demo_user(user):
+        return demo_blocked_response("upload files")
     if "file" not in request.files:
         return jsonify({"error": "No file part found in request. Please select a PDF or DOCX resume."}), 400
 
@@ -95,6 +97,8 @@ def get_resume(user: User, resume_id: int):
 @resumes_bp.patch("/<int:resume_id>")
 @require_user
 def rename_resume(user: User, resume_id: int):
+    if is_demo_user(user):
+        return demo_blocked_response("rename sample resumes")
     resume = Resume.query.filter_by(id=resume_id, user_id=user.id).first()
     if not resume:
         return jsonify({"error": "Resume not found."}), 404
@@ -113,6 +117,8 @@ def rename_resume(user: User, resume_id: int):
 @resumes_bp.delete("/<int:resume_id>")
 @require_user
 def delete_resume(user: User, resume_id: int):
+    if is_demo_user(user):
+        return demo_blocked_response("delete sample resumes")
     resume = Resume.query.filter_by(id=resume_id, user_id=user.id).first()
     if not resume:
         return jsonify({"error": "Resume not found."}), 404
@@ -133,6 +139,8 @@ def delete_resume(user: User, resume_id: int):
 @require_user
 @limiter.limit("30 per hour")
 def run_analysis(user: User, resume_id: int):
+    if is_demo_user(user):
+        return demo_blocked_response("overwrite sample analyses")
     resume = Resume.query.filter_by(id=resume_id, user_id=user.id).first()
     if not resume:
         return jsonify({"error": "Resume not found."}), 404
@@ -225,8 +233,9 @@ def export_analysis_pdf(user: User, analysis_id: int):
     data = analysis.to_dict()
     pdf_buf = generate_analysis_report_pdf(data)
     safe_title = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in (data.get("resume_title") or "Resume")).strip("_") or "Resume"
-    log_activity(db, user.id, "export", "Downloaded analysis report", f"{data.get('resume_title', 'Resume')} PDF report")
-    db.session.commit()
+    if not is_demo_user(user):
+        log_activity(db, user.id, "export", "Downloaded analysis report", f"{data.get('resume_title', 'Resume')} PDF report")
+        db.session.commit()
     return send_file(
         pdf_buf,
         mimetype="application/pdf",
@@ -238,6 +247,8 @@ def export_analysis_pdf(user: User, analysis_id: int):
 @resumes_bp.delete("/analyses/<int:analysis_id>")
 @require_user
 def delete_analysis(user: User, analysis_id: int):
+    if is_demo_user(user):
+        return demo_blocked_response("delete sample analysis reports")
     analysis = ResumeAnalysis.query.filter_by(id=analysis_id, user_id=user.id).first()
     if not analysis:
         return jsonify({"error": "Analysis report not found."}), 404

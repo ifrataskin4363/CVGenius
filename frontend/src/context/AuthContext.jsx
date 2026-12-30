@@ -80,6 +80,16 @@ export function AuthProvider({ children }) {
     return data
   }
 
+  const loginDemo = async () => {
+    const { data } = await api.post('/auth/demo')
+    // Keep demo sessions in sessionStorage so they expire when the tab closes
+    writeSession(data.access_token, data.user, false)
+    setToken(data.access_token)
+    setUser(data.user)
+    setSettings(data.settings || {})
+    return data
+  }
+
   const logout = async () => {
     try {
       if (token) await api.post('/auth/logout')
@@ -107,7 +117,9 @@ export function AuthProvider({ children }) {
         token,
         loading,
         isAuthenticated: Boolean(user && token),
+        isDemo: user?.role === 'demo',
         login,
+        loginDemo,
         register,
         logout,
         refreshUser: fetchMe,

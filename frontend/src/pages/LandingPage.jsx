@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Award,
@@ -29,6 +29,8 @@ import {
 import { Logo } from '../components/Logo'
 import { ScoreCircle } from '../components/ScoreCircle'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
+import { getApiError } from '../services/api'
 
 function Reveal({ children, className = '' }) {
   const ref = useRef(null)
@@ -462,12 +464,28 @@ function HeroProductPreview() {
 }
 
 export function LandingPage() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, loginDemo } = useAuth()
+  const toast = useToast()
+  const navigate = useNavigate()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [openFaq, setOpenFaq] = useState(0)
   const [infoKey, setInfoKey] = useState(null)
+  const [demoLoading, setDemoLoading] = useState(false)
 
   const ctaTarget = isAuthenticated ? '/dashboard' : '/signup'
+
+  const handleTryDemo = async () => {
+    setDemoLoading(true)
+    try {
+      await loginDemo()
+      toast.success('Welcome to CVGenius Demo! Viewing sample data for Alex Johnson.')
+      navigate('/dashboard')
+    } catch (err) {
+      toast.error(getApiError(err, 'Could not start demo session right now.'))
+    } finally {
+      setDemoLoading(false)
+    }
+  }
 
   return (
     <div id="home" className="min-h-screen bg-[#FAF9FF] text-[#25233A]">
@@ -475,7 +493,7 @@ export function LandingPage() {
       <header className="sticky top-0 z-40 border-b border-cv-border/90 bg-white/90 shadow-nav backdrop-blur-md">
         <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <a href="#home" aria-label="CVGenius home">
-            <Logo size="md" />
+            <Logo size="md" compact />
           </a>
 
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#77758A] md:flex">
@@ -615,12 +633,21 @@ export function LandingPage() {
               your skills and unlock better opportunities with intelligent AI-powered insights.
             </p>
 
-            <div className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-4 lg:justify-start">
-              <Link to={ctaTarget} className="btn-primary w-full px-7 py-3.5 text-sm shadow-glow sm:w-auto sm:text-base">
+            <div className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3.5 lg:justify-start">
+              <Link to={ctaTarget} className="btn-primary w-full px-6 py-3.5 text-sm shadow-glow sm:w-auto sm:text-base">
                 Analyze My Resume
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <a href="#features" className="btn-secondary w-full bg-white/90 px-7 py-3.5 text-sm sm:w-auto sm:text-base">
+              <button
+                type="button"
+                onClick={handleTryDemo}
+                disabled={demoLoading}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#DFD6FA] bg-[#F3F0FF] px-6 py-3.5 text-sm font-bold text-[#7654E8] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#7654E8]/40 hover:bg-white hover:shadow-card disabled:opacity-60 sm:w-auto sm:text-base"
+              >
+                <Sparkles className="h-4 w-4 text-[#D946A8]" />
+                {demoLoading ? 'Opening Demo...' : 'Try Demo Account'}
+              </button>
+              <a href="#features" className="btn-ghost w-full px-4 py-3 text-sm font-semibold text-[#25233A] sm:w-auto">
                 Explore Features
               </a>
             </div>

@@ -1,6 +1,6 @@
 from flask import Blueprint, current_app, jsonify, request
 from app.extensions import db
-from app.middleware.auth import require_user
+from app.middleware.auth import demo_blocked_response, is_demo_user, require_user
 from app.models import Resume, User, UserSettings
 from app.utils.security import log_activity, safe_delete_upload, sanitize_text
 
@@ -21,6 +21,8 @@ def get_settings(user: User):
 @settings_bp.put("")
 @require_user
 def update_settings(user: User):
+    if is_demo_user(user):
+        return demo_blocked_response("update demo account settings")
     data = request.get_json(silent=True) or {}
     settings = user.settings
     if not settings:
@@ -62,6 +64,8 @@ def update_settings(user: User):
 @settings_bp.delete("/account")
 @require_user
 def delete_account(user: User):
+    if is_demo_user(user):
+        return demo_blocked_response("delete the shared Demo Account")
     data = request.get_json(silent=True) or {}
     confirmation = (data.get("confirmation") or "").strip().upper()
     if confirmation != "DELETE":

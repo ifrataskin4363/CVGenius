@@ -15,7 +15,14 @@ def create_app(config_class=Config):
     jwt.init_app(app)
     cors.init_app(
         app,
-        resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
+        resources={
+            r"/api/*": {
+                "origins": app.config["CORS_ORIGINS"],
+                "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+                "allow_headers": ["Content-Type", "Authorization"],
+                "expose_headers": ["Content-Disposition"],
+            }
+        },
         supports_credentials=True,
     )
     migrate.init_app(app, db)
@@ -55,6 +62,10 @@ def create_app(config_class=Config):
     @app.errorhandler(404)
     def not_found(_e):
         return jsonify({"error": "Requested resource was not found."}), 404
+
+    @app.errorhandler(405)
+    def method_not_allowed(_e):
+        return jsonify({"error": "HTTP method not allowed for this API endpoint."}), 405
 
     @app.errorhandler(500)
     def internal_error(_e):

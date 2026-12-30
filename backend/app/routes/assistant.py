@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify, request
 from app.ai.llm_client import DailyLimitExceededError, LLMError, is_live_ai_configured
 from app.ai.service import chat_with_assistant, improve_resume_content
 from app.extensions import db, limiter
-from app.middleware.auth import require_user
+from app.middleware.auth import demo_blocked_response, is_demo_user, require_user
 from app.models import CareerChatMessage, Resume, ResumeAnalysis, User
 from app.utils.security import sanitize_text
 
@@ -29,6 +29,8 @@ def get_messages(user: User):
 @assistant_bp.delete("/messages")
 @require_user
 def clear_messages(user: User):
+    if is_demo_user(user):
+        return demo_blocked_response("clear the sample chat history")
     CareerChatMessage.query.filter_by(user_id=user.id).delete()
     db.session.commit()
     return jsonify({"message": "Conversation history cleared."})
@@ -38,6 +40,8 @@ def clear_messages(user: User):
 @require_user
 @limiter.limit("60 per hour")
 def chat(user: User):
+    if is_demo_user(user):
+        return demo_blocked_response("save new chat messages")
     data = request.get_json(silent=True) or {}
     content = sanitize_text(data.get("message", ""), 2500)
     use_resume_context = bool(data.get("use_resume_context", True))
